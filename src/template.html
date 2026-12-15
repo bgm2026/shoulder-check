@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Shoulder check</title>
+<meta name="description" content="A chess-style soccer tactics trainer for young defenders: read the field, pick the next move, see why it works.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f944a'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23ffd938' stroke='%230b2a3d' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/*CSS*/</style></head><body>
+<style>
+main{max-width:1120px;margin:auto;padding:12px 16px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}h1{font-size:32px;font-weight:800}#where{font-weight:600}
+.play{display:grid;gap:12px}.left{display:grid;gap:10px;align-content:start}
+.pitch{position:relative;border-radius:14px;overflow:hidden;background:#2f8f46}canvas{display:block;width:100%;aspect-ratio:var(--a,1);touch-action:manipulation}
+#chip{position:absolute;left:10px;top:10px;background:#0a2a3dee;color:#fff;border-radius:10px;padding:8px 16px;font:700 22px/1.15 "Barlow Condensed",sans-serif;pointer-events:none;width:max-content;max-width:calc(100% - 135px)}
+#pitchbar{position:absolute;right:8px;top:8px;z-index:2}#pitchbar button{background:#fff;color:#0a2a3d;min-height:44px;font-size:15px;border-color:#0a2a3d}body[data-m=menu] .play,body[data-m=menu] details{display:none}header #whow{margin-left:auto}#who{min-height:44px;font-size:15px;background:var(--card)}
+#screen{background:var(--card);border-radius:14px;padding:clamp(16px,3vw,28px);display:grid;gap:14px;max-width:860px;margin:auto}#screen h2{font-size:38px;font-weight:800}#screen h3{font-size:24px}.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.slot{display:grid;gap:6px;align-content:start}.open{text-align:left;display:grid;gap:4px;min-height:148px;padding:16px;background:#1268a3;color:#fff;align-content:start;font-weight:500}.open b{font:800 32px/1.05 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}.open i{font-style:normal;font-weight:700;background:var(--sun);color:#0a2a3d;border-radius:8px;padding:6px 12px;justify-self:start;margin-top:8px}.empty .open{background:var(--soft);color:var(--ink);border:2px dashed var(--line)}.sub{font-size:15px}label{font-weight:700}
+input{font:600 18px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--soft);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;width:100%;max-width:340px}.row input{flex:1 1 180px}.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pick{text-align:left;display:grid;grid-template-columns:92px 1fr;gap:2px 14px;align-items:start;padding:12px;font-weight:500}.pick svg{grid-row:span 2;width:100%}.pick b{font:800 26px/1.05 "Barlow Condensed",sans-serif;align-self:end}.danger{background:#b92a17;color:#fff}
+@media(max-width:560px){.pick{grid-template-columns:1fr}.pick svg{max-width:110px}.open{min-height:132px;padding:12px}.open b{font-size:26px}}
+#over{position:absolute;left:10px;right:10px;bottom:10px;background:#0a2a3df2;color:#fff;border-radius:12px;padding:12px 14px}#over h2{font-size:30px}#over p{font-size:17px;margin:2px 0 10px;font-weight:600}#over button{background:#fff;color:#0a2a3d;min-height:50px}#over button.go{background:var(--sun)}
+#ev{background:var(--card);border-radius:12px;padding:10px 12px;display:grid;gap:8px}.ev{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-weight:700;font-size:15px}.ev div{height:16px;border-radius:8px;background:#e8412b;overflow:hidden}.ev i{display:block;height:100%;background:#4bb8ee;border-right:3px solid #fff;transition:width .6s}
+#moves{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}#moves em,.opt em{font-style:normal;font-weight:700}#moves .best em,#moves .good em{color:var(--ok)}#moves .no em{color:var(--hot)}
+#card{background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:11px}#card h2{font-size:28px;font-weight:700}#card h3{font-size:20px;font-weight:700}h2.good{color:var(--ok)}h2.bad{color:var(--hot)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 auto}.sec{display:grid;gap:6px}.them{background:light-dark(#ffe2dc,#5a2a26);border-radius:10px;padding:10px 12px}.sec.best{background:var(--sun);color:#0a2a3d;border-radius:10px;padding:10px 12px}.tip{background:var(--soft);border-radius:10px;padding:10px 12px}
+.doors{display:grid;gap:10px}.doors button{min-height:104px;text-align:left;padding:14px 16px;color:#fff}.doors b{display:block;font:800 36px/1 "Barlow Condensed",sans-serif;margin-bottom:4px}.doors .dd{background:#b92a17}.doors .do{background:#1268a3}
+.list{display:grid;gap:5px}.list button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;min-height:44px;padding:6px 12px}.list small{font-weight:500;font-size:14px;margin-left:8px}.st{display:flex;gap:2px;flex:none}.st svg{width:19px;fill:light-dark(#b4d5e4,#0b2f45)}.st .on{fill:#e8ae00}
+.opt{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:7px 10px}.opt b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0a2a3d;border:3px solid #0a2a3d;font:800 19px/1 "Barlow Condensed",sans-serif}.opt small{display:block;font-weight:500;font-size:14px;margin-top:2px}.opt.best{border-color:#e0b400}.opt.best b{background:var(--sun)}.opt.no b{background:#c9301c;color:#fff}.opt.no em{color:var(--hot)}.opt.best em,.opt.good em{color:var(--ok)}
+.plan{margin:0;padding-left:22px}.plan li{padding:2px 0}.plan .on{font-weight:700}.plan em{font-style:normal;background:var(--sun);color:#0a2a3d;border-radius:6px;padding:0 7px;font-size:14px}
+@media(min-width:660px){.play{grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);align-items:start}.pitch{width:100%;max-width:max(calc(340px*var(--a,1)),calc((100vh - 170px)*var(--a,1)))}.left{justify-items:center}#ev{width:100%;max-width:640px}}
+@media(max-width:659px){body[data-v=home] .left,body[data-v=side] .left{display:none}body[data-v=intro] .pitch{max-width:64%;margin:auto}.doors{grid-template-columns:1fr 1fr}.doors button{min-height:96px;padding:12px}.doors b{font-size:30px}}
+details{margin-top:14px;background:var(--card);border-radius:14px;padding:12px 16px}summary{font-weight:700;cursor:pointer;min-height:28px}details p{margin:8px 0;max-width:68ch}
+</style>
+<main><header><h1>Shoulder check</h1><span id="where"></span><span id="whow"><button id="who" hidden></button></span></header><section id="screen" hidden></section>
+<div class="play"><div class="left"><div class="pitch" id="pitch"><canvas id="cv" aria-label="Soccer pitch seen from above. You are the player with the yellow ring."></canvas><div id="pitchbar"><button id="view">Full field</button></div><div id="chip" aria-live="polite" hidden></div><div id="over" hidden></div></div>
+<div id="ev" hidden><div class="ev"><span>Us</span><div><i id="evi"></i></div><span>Them</span></div><div id="moves"></div></div></div>
+<section id="card"></section></div>
+<details><summary>Notes for parents and coaches</summary>
+<p>Each player picks a field size and a position: center back (number 4) or defensive mid (number 6). Stars are kept separately for each combination, and there are four saves. She picks one move, the other team answers, and then it either continues or ends with the reason.</p>
+<p>On the field, the players in the decision are at full strength, players close to it are softer, and everyone else is faded. With a mouse, point at a move to see just that one.</p>
+<p>How moves are judged: on defense, the app moves everyone once, then measures the other team's strongest next action (a pass, a ball in behind, or a dribble) from that new position. The best move is the one that leaves them the least. If a move leaves a player free, it says which one. On offense, a pass has to arrive before any opponent can reach it, the receiver needs room after they react, and she needs somewhere to go next.</p>
+<p>Every position also has to pass plain soccer checks: nobody starts offside, defenders stay goal side, the closest player goes to the ball, the middle is never left empty, she steps up only when the passer is under pressure, and no recommended pass crosses in front of her own goal near a red player.</p>
+<p>The ideas follow common youth coaching principles. Opponent formations are typical matches for each style, not rules. If her coach teaches something differently, go with the coach.</p>
+<p>Labels: GK keeper, CB center back, LB and RB left and right back, CM center mid, DM holding mid, AM attacking mid, LM and RM left and right mid, LW and RW left and right wing, ST striker. Opponents' left and right are from their own point of view.</p></details></main>
+<script>
+{
+/*JS*/
+}
+</script>
+</body></html>
