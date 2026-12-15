@@ -1,0 +1,13 @@
+{
+  "name": "shoulder-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node tests/run.mjs",
+    "test:ui": "npm run build && node tests/play.mjs"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}
