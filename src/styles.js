@@ -63,9 +63,9 @@ let BANK=[];const used=[];
 function unpack(e,flip){const side=e.s[0]==='d'?'def':'off',st=e.s.slice(1),our=OURS[FIELD][e.o],I=roster(our,STYLES[side][st].f),all=Object.keys(I),us=all.filter(i=>!isO(i)&&i!=='gk'),th=all.filter(i=>isO(i)&&i!=='ogk'),P={};
   const pair=i=>{if(!flip||i==='me'||I[i].x==null)return i;const j=(isO(i)?th:us).find(j=>I[j].l===I[i].l&&Math.abs(I[j].x-W+I[i].x)<1.6)||i;return j==='me'?i:j};
   const at={};all.forEach((i,k)=>{at[pair(i)]=[flip?W-e.p[k*2]/10:e.p[k*2]/10,e.p[k*2+1]/10]});all.forEach(i=>P[i]=at[i]);return{side,st,our,I,P,c:pair(e.c)}}
-function makePosition(side,{style,idea,our}){
+function makePosition(side,{style,idea,our,avoid=[]}){
   const o=OURS[FIELD].indexOf(our),all=BANK.map((e,i)=>({e,i})).filter(({e})=>e.s[0]===side[0]&&(!style||e.s.slice(1)===style)&&(!idea||e.t===idea)),pool=all.filter(({e})=>e.o===o),base=pool.length>=(idea?6:1)?pool:all;
   const tags=[...new Set(base.map(x=>x.e.t))],oth=tags.filter(t=>t!==makePosition.last),want=any(oth.length?oth:tags);
-  const ls=[...shuffle(base.filter(x=>x.e.t===want&&!used.includes(x.i))),...shuffle(base.filter(x=>!used.includes(x.i))),...shuffle(base)];
-  for(const{e,i}of ls){const f=R()<.5;for(const fl of[f,!f]){const S=unpack(e,fl),A=side==='def'?solveD(S):solveO(S);if(!A||idea&&A.tag!==idea)continue;used.push(i);if(used.length>Math.min(60,base.length*.7))used.shift();makePosition.last=A.tag;return{S,A}}}
+  const fresh=x=>!avoid.includes(x.i),ls=[...shuffle(base.filter(x=>x.e.t===want&&!used.includes(x.i)&&fresh(x))),...shuffle(base.filter(x=>!used.includes(x.i)&&fresh(x))),...shuffle(base.filter(fresh)),...shuffle(base)];
+  for(const{e,i}of ls){const f=R()<.5;for(const fl of[f,!f]){const S=unpack(e,fl),A=side==='def'?solveD(S):solveO(S);if(!A||idea&&A.tag!==idea)continue;used.push(i);if(used.length>Math.min(60,base.length*.7))used.shift();makePosition.last=A.tag;return{S,A,i}}}
   return null}

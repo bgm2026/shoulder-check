@@ -19,7 +19,7 @@ async function connect(){try{db=window.claude&&claude.use?await claude.use('db')
     const first=!synced;synced=true;keepLocal();if(first)up.forEach(push);if(slot!=null&&!live(slot)){start()}else if(['start','home','side'].includes(V.mode))panel()},()=>{db=null;synced=false;syncNote='Saved on this device only right now.';if(V.mode==='start')panel()})}
 
 const cfg=()=>{const p=me_();return p.field+p.role},ourShape=()=>{const p=me_(),l=OURS[p.field];return l.includes(p.our[cfg()])?p.our[cfg()]:l[0]},pk=k=>cfg()+k;
-const guide=()=>me_()?me_().guide:true,starN=v=>Math.min(3,Math.floor((v||0)/2)),stars=k=>starN(me_().prog[pk(k)]),allStars=p=>Object.entries(p.prog).filter(([k])=>k.startsWith(p.field+p.role)).reduce((a,[,v])=>a+starN(v),0);
+const guide=()=>false,starN=v=>Math.min(3,Math.floor((v||0)/2)),stars=k=>starN(me_().prog[pk(k)]),allStars=p=>Object.entries(p.prog).filter(([k])=>k.startsWith(p.field+p.role)).reduce((a,[,v])=>a+starN(v),0);
 let V={mode:'start',P:null};const SIDE={def:'Defense',off:'Offense'},banks={};
 async function loadBank(c){if(!banks[c]){const r=await fetch('data/bank-'+c+'.json');if(!r.ok)throw 0;banks[c]=await r.json()}return banks[c]}
 
@@ -38,8 +38,13 @@ function side(s){V={mode:'side',side:s};demo(s,s==='def'?'wings':'press');panel(
 function demo(s,st){let S=null;for(let i=0;i<400&&!S;i++)S=s==='def'?makeD(st,ourShape()):makeO(st,ourShape(),false);V.S=S;V.P=cp(S.P);V.ball=feet(S.P,S.c);frame_(1)}
 const needs=(s,idea)=>{const n={};for(const e of BANK)if(e.s[0]===s[0]&&e.t===idea){const k=e.s.slice(1);n[k]=(n[k]||0)+1}return Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,3)};
 function intro(s,sel){V={mode:'intro',side:s,sel};demo(s,sel.style||needs(s,sel.idea)[0]);panel()}
-function begin(s,sel){V={mode:'think',side:s,sel,n:0,log:[],S:V.S,P:V.P,ball:V.ball};nextPos()}
-function nextPos(){const M=makePosition(V.side,{...V.sel,our:ourShape()});if(!M){V.sel={};return nextPos()}V.n++;V.tries=0;V.depth=1;V.line=[];enter(M.S,M.A,1)}
+/* a lesson is a short set of different positions from one section, then a summary */
+const LESSON=8,sections=s=>[{},...Object.keys(IDEAS[s]).filter(k=>BANK.filter(e=>e.s[0]===s[0]&&e.t===k).length>5).map(idea=>({idea})),...Object.keys(STYLES[s]).map(style=>({style}))];
+const secName=(s,x)=>x.style?STYLES[s][x.style].n:x.idea?IDEAS[s][x.idea][0]:'Mixed practice',sameSec=(a,b)=>a.idea===b.idea&&a.style===b.style;
+function begin(s,sel){const n=BANK.filter(e=>e.s[0]===s[0]&&(!sel.style||e.s.slice(1)===sel.style)&&(!sel.idea||e.t===sel.idea)).length;
+  V={mode:'think',side:s,sel,n:0,log:[],S:V.S,P:V.P,ball:V.ball,les:{n:clamp(n,1,LESSON),seen:[],best:0,moves:0,clean:0}};nextPos()}
+function nextLesson(){const s=V.side,l=sections(s),k=l.findIndex(x=>sameSec(x,V.sel)),x=l[(k+1)%l.length];if(x.idea||x.style)intro(s,x);else begin(s,x)}
+function nextPos(){const L=V.les;if(L&&V.n>=L.n){V.mode='done';V.hot=null;chip('');return panel()}const M=makePosition(V.side,{...V.sel,our:ourShape(),avoid:L?L.seen:[]});if(!M){V.sel={};return nextPos()}if(L){L.seen.push(M.i);L.first=1}V.n++;V.tries=0;V.depth=1;V.line=[];enter(M.S,M.A,1)}
 function enter(S,A,fresh){const from=V.P&&!fresh?V.P:null;A.opts=[...A.opts].sort((a,b)=>a.pt[0]-b.pt[0]);A.opts.forEach((o,i)=>o.l='ABCDE'[i]);Object.assign(V,{mode:'think',S,A,P:cp(S.P),ball:feet(S.P,S.c),c:S.c,res:null,segs:null,pick:null,my:null,hot:null});frame_(fresh);chip('');panel()}
 const feet=(P,c)=>[P[c][0]+.2,P[c][1]+(isO(c)?-1.1:1.1)];
 /* quiz: a tap only selects; Submit plays it */
@@ -54,16 +59,17 @@ function tick(dt){
   if(V.mode!=='play')return;const s=V.segs[V.si];if(V.st===0&&s.cap)chip(s.cap);V.st+=dt;const k=clamp(V.st/s.d),e=V.si===0||s.shot?k:k*k*(3-2*k);
   for(const i in s.P)V.P[i]=lerp(V.fp[i]||s.P[i],s.P[i],e);V.ball=lerp(V.fb,segEnd(s),k);
   if(k>=1){V.fp=cp(V.P);V.fb=[...V.ball];V.si++;V.st=0;if(V.si>=V.segs.length)done()}}
-function score(ok){const p=me_(),tag=V.side+V.before.A.tag,st=V.side+V.before.S.st,d=ok?(V.tries?0:guide()?1:2):-1;for(const k of[tag,st])p.prog[pk(k)]=clamp((p.prog[pk(k)]||0)+d,0,6);p.done++;if(V.pick.g==='best')p.best++;save()}
+function score(ok){const L=V.les;if(L&&!V.tries){L.moves++;if(V.pick.g==='best')L.best++;else L.first=0}const p=me_(),tag=V.side+V.before.A.tag,st=V.side+V.before.S.st,d=ok?(V.tries?0:2):-1;for(const k of[tag,st])p.prog[pk(k)]=clamp((p.prog[pk(k)]||0)+d,0,6);p.done++;if(V.pick.g==='best')p.best++;save()}
 const PRAISE=['Nice!','Yes!','Good read!','Smart!'];
 function done(){
   const r=V.r,o=V.pick,ok=o.g!=='no';score(ok);
   if(!r.end&&o.g==='best'){V.depth++;V.tries=0;const t=any(PRAISE);enter(r.next,r.A);chip(`${t} Next move.`,1.6);return}
   if(!r.end){V.mode='review';panel();return}
+  if(V.les&&!V.tries&&ok&&V.les.first)V.les.clean++;
   const T={won:r.who==='me'?'You won the ball!':'We won the ball!',back:'They had to go back',keep:'We keep the ball',broke:'You broke them open!',bad:'They got through',lost:'We lost it'}[r.end];
   V.res={ok,h:ok&&o.g==='safe'&&V.side==='def'?'It worked this time':T,t:ok?o.why:o.why};V.mode='result';panel()}
 function onward(){const r=V.r;V.depth++;V.tries=0;enter(r.next,r.A)}
-function back(){const b=V.before;V.tries++;V.depth=Math.max(1,V.depth);V.log.pop();enter(b.S,b.A)}
+function back(){const b=V.before;V.tries++;if(V.les)V.les.first=0;V.depth=Math.max(1,V.depth);V.log.pop();enter(b.S,b.A)}
 
 /* ---- words ---- */
 function wants(){const S=V.S,A=V.A,t=A.threat;
@@ -74,17 +80,17 @@ const SHOUT={press:'"I have ball!"',screen:'"No middle!"',delay:'"I have her! Ge
 const LAB={best:'Best',good:'Good',safe:'Risky',no:'No'},lab=k=>k==='safe'&&V.side==='off'?'OK':LAB[k];
 const starRow=k=>`<span class="st" aria-label="${stars(k)} of 3 stars">${[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<stars(k)?'on':''}"><path d="M12 2l3 6.600 7.200.8-5.400 4.800 1.600 7.100L12 17.600 5.600 21.300l1.600-7.100L1.800 9.400 9 8.600z"/></svg>`).join('')}</span>`;
 const planBox=(tag)=>{const Y=STYLES[V.side][V.S.st];return`<div class="sec"><h3>Game plan against ${Y.n.toLowerCase()}</h3><ol class="plan">${Y.plan.map(p=>`<li class="${p[1]===tag?'on':''}">${p[0]}${p[1]===tag?' <em>now</em>':''}</li>`).join('')}</ol></div>`};
-const tools=()=>`<div class="row"><button id="guide" aria-pressed="${!guide()}">${guide()?'Hide answers':'Show answers'}</button><button id="shape" aria-pressed="${!!V.shape}">${V.shape?'Hide shape':'Show their shape'}</button><button id="menu">${SIDE[V.side]} menu</button></div>`;
+const tools=()=>`<div class="row"><button id="shape" aria-pressed="${!!V.shape}">${V.shape?'Hide shape':'Show their shape'}</button><button id="menu">${SIDE[V.side]} menu</button></div>`;
 const card=h=>{$('card').innerHTML=h};
-const rv=()=>V.mode==='review'||V.mode==='result',bad=()=>V.mode==='result'&&!V.res.ok;
+const rv=()=>V.mode==='review'||V.mode==='result'||V.mode==='done',bad=()=>V.mode==='result'&&!V.res.ok;/* done shows the last decision again */
 const goes=(o,P,A)=>V.side==='off'&&A.ball&&o.id!=='carry'&&P[o.id]?P[o.id]:o.pt;
 const HEAD=pk=>pk.g==='best'?'Best move':pk.g==='good'?'Good move':V.side==='off'?'OK, but there was better':'Risky move';
 function allMoves(A,pk){const mine=A.opts.includes(pk);return`<div class="sec"><h3>All the moves</h3><p class="sub">Tap one to see it on the field.</p>${mine?'':row({...pk,l:''},pk)}${A.opts.map(q=>row(q,pk)).join('')}</div>`}
 const row=(q,pk)=>`<button class="opt ${q.g}${q===pk||!q.l?' mine':''}" ${q.l?`data-o="${q.l}"`:''}><b>${q.l}</b><span>${q.name}${q===pk||!q.l?' <i>Your pick</i>':''}<small>${q.why}</small></span><em>${lab(q.g)}</em></button>`;
 function chip(t,s){const c=$('chip');c.hidden=!t;c.textContent=t||'';clearTimeout(chip.t);if(t)chip.t=setTimeout(()=>c.hidden=true,(s||2.2)*1000)}
-function bar(){const w=$('ev');const on=['think','play','review','result'].includes(V.mode)&&V.A;w.hidden=!on;if(!on)return;let v;if(V.side==='def'){const t=V.pick?V.pick.top.v:V.A.danger;v=1-clamp(t/.55,.06,.94)}else v=clamp(V.pick?(V.pick.g==='no'?.08:(V.pick.v2??V.pick.v)+.15):.45,.06,.94);$('evi').style.width=v*100+'%';$('moves').innerHTML=V.log.slice(-5).map((l,i)=>`<span class="${l[1]}">${V.log.length-Math.min(5,V.log.length)+i+1}. ${l[0]} <em>${lab(l[1])}</em></span>`).join('')||'<span>Your moves show up here.</span>'}
+function bar(){const w=$('ev');const on=['think','play','review','result','done'].includes(V.mode)&&V.A;w.hidden=!on;if(!on)return;let v;if(V.side==='def'){const t=V.pick?V.pick.top.v:V.A.danger;v=1-clamp(t/.55,.06,.94)}else v=clamp(V.pick?(V.pick.g==='no'?.08:(V.pick.v2??V.pick.v)+.15):.45,.06,.94);$('evi').style.width=v*100+'%';$('moves').innerHTML=V.log.slice(-5).map((l,i)=>`<span class="${l[1]}">${V.log.length-Math.min(5,V.log.length)+i+1}. ${l[0]} <em>${lab(l[1])}</em></span>`).join('')||'<span>Your moves show up here.</span>'}
 function panel(){
-  const m=V.mode;document.body.dataset.m=['start','setup','edit','load'].includes(m)?'menu':'play';if(menus(m))return;if(['home','side','intro'].includes(m))chip('');const G=guide(),o=$('over');o.hidden=!['result','review'].includes(m);fit();$('view').textContent=viewNow()==='full'?'Zoom in':'Full field';$('view').hidden=['home','side','intro'].includes(m);
+  const m=V.mode;document.body.dataset.m=['start','setup','edit','load'].includes(m)?'menu':'play';if(menus(m))return;if(['home','side','intro'].includes(m))chip('');const G=guide(),o=$('over');o.hidden=!['result','review','done'].includes(m);fit();$('view').textContent=viewNow()==='full'?'Zoom in':'Full field';$('view').hidden=['home','side','intro'].includes(m);
   const pl=me_();$('who').hidden=false;$('who').textContent=`${pl.name}, ${pl.field}v${pl.field} ${pl.role==='dm'?'No. 6':'CB'}`;document.body.dataset.v=m;$('where').textContent=V.side?SIDE[V.side]+(V.sel?V.sel.style?': '+STYLES[V.side][V.sel.style].n:V.sel.idea?': '+IDEAS[V.side][V.sel.idea][0]:': mixed':''):'';bar();
   if(m==='home')return card(`<h2>You are the ${ROLES[me_().role].toLowerCase()}</h2><p>Play it like chess. Look at the field, see what they want, then pick your next move.</p>
    <div class="doors"><button data-side="def" class="dd"><b>Defense</b><span>Stop what they want to do</span></button><button data-side="off" class="do"><b>Offense</b><span>${me_().role==='dm'?'Connect the team':'Start attacks from the back'}</span></button></div>
@@ -95,18 +101,21 @@ function panel(){
    <div class="row"><button id="home">Back</button></div>`)}
   if(m==='intro'){const s=V.side,x=V.sel;if(x.style){const Y=STYLES[s][x.style];return card(`<h2>${Y.n}</h2><p><b>Their shape: ${Y.f}.</b> That is ${Y.f.split('-')[0]} at the back and ${Y.f.split('-').pop()} up front.</p><div class="sec them"><h3>What they want</h3><p>${Y.want}</p></div><div class="sec"><h3>${s==='def'?'How to stop it':'How to break it'}</h3><p>${Y.weak}</p></div><div class="sec"><h3>Your game plan</h3><ol class="plan">${Y.plan.map(p=>`<li>${p[0]}</li>`).join('')}</ol></div><button class="go" id="begin">Start</button><div class="row"><button id="menu">Back</button></div>`)}
     const I=IDEAS[s][x.idea],ag=needs(s,x.idea).map(k=>STYLES[s][k].n.toLowerCase());return card(`<h2>${I[0]}</h2><p>${I[1]}</p><div class="sec best"><h3>Ask yourself</h3><p>${I[2]}</p></div><p>You need this most against: ${ag.join(', ')}.</p><button class="go" id="begin">Start</button><div class="row"><button id="menu">Back</button></div>`)}
+  if(m==='done'){const L=V.les,nx=sections(V.side)[(sections(V.side).findIndex(x=>sameSec(x,V.sel))+1)%sections(V.side).length];
+    o.innerHTML=`<h2>Lesson done!</h2><p>${L.clean===V.n?'Every question right the first time.':`${L.clean} of ${V.n} questions right the first time.`}</p><div class="row"><button class="go" id="nextl">Next lesson</button><button id="again">Play it again</button></div>`;
+    return card(`<h2 class="good">How you did</h2><p>${secName(V.side,V.sel)}: ${plural(V.n,'question')}.</p><div class="sec best"><h3>${L.best} of ${plural(L.moves,'move')} ${L.moves===1?'was':'were'} the best move</h3><p>${L.best===L.moves?'You read every play. Great work.':L.best*2>=L.moves?'Good reading. Play it again to find every best move.':'Keep going. Each time, look at what they want first.'}</p></div><p>Next up: <b>${secName(V.side,nx)}</b>.</p><div class="row"><button id="menu">${SIDE[V.side]} menu</button></div>`)}
   const A=V.A,tag=A.tag;
   if(m==='review'){const pk=V.pick,b=V.before.A.best;o.innerHTML=`<h2>It worked, but there was better</h2><div class="row"><button class="go" id="nextm">Next move</button></div>`;
     return card(`<h2 class="good">${HEAD(pk)}</h2><p>${pk.name}. ${pk.why}</p><p class="tip"><b>Best was ${b.l}: ${b.name.toLowerCase()}.</b> ${b.why}</p>${allMoves(V.before.A,pk)}${planBox(V.before.A.tag)}${tools()}`)}
   if(m==='play')return card(`<h2>${V.pick.name}</h2><p>Watch their answer.</p>${planBox(tag)}${tools()}`);
-  if(m==='result'){const r=V.res,b=V.before.A.best,pk=V.pick;o.innerHTML=`<h2>${r.h}</h2><p>${r.t}</p><div class="row">${r.ok?'':'<button class="go" id="back">Take it back</button>'}<button class="${r.ok?'go':''}" id="nextp">Next position</button></div>`;
+  if(m==='result'){const r=V.res,b=V.before.A.best,pk=V.pick;o.innerHTML=`<h2>${r.h}</h2><p>${r.t}</p><div class="row">${r.ok?'':'<button class="go" id="back">Take it back</button>'}<button class="${r.ok?'go':''}" id="nextp">${V.les&&V.n>=V.les.n?'Finish lesson':'Next question'}</button></div>`;
     return card(`<h2 class="${r.ok?'good':'bad'}">${r.ok?HEAD(pk):'Look again'}</h2><p>${pk.name}. ${pk.why}</p>${pk.g==='best'?'':`<p class="tip"><b>Best was ${b.l?b.l+': ':''}${b.name.toLowerCase()}.</b> ${b.why}</p>`}${allMoves(V.before.A,pk)}
      <div class="sec best"><h3>${IDEAS[V.side][V.before.A.tag][0]}</h3><p>${IDEAS[V.side][V.before.A.tag][1]}</p></div><p class="tip"><b>Say it in a game:</b> ${SHOUT[V.before.A.tag]}</p>${planBox(V.before.A.tag)}${tools()}`)}
-  card(`<h2>${V.side==='def'?'Where do you go?':A.ball?'Your ball. What now?':'Help your teammate. Where do you go?'}</h2>
+  card(`${V.les?`<p class="qn">Question ${V.n} of ${V.les.n}</p>`:''}<h2>${V.side==='def'?'Where do you go?':A.ball?'Your ball. What now?':'Help your teammate. Where do you go?'}</h2>
    <div class="sec them"><h3>What they want</h3><p>${wants()}</p></div>
    <div class="sec"><h3>Your moves</h3><p class="sub">Pick one, or tap the field. Then press Submit.</p>${A.opts.map(q=>`<button class="opt ${G?q.g:''}" data-o="${q.l}" aria-pressed="${V.my===q}"><b>${q.l}</b><span>${q.name}${G?`<small>${q.why}</small>`:''}</span>${G?`<em>${lab(q.g)}</em>`:''}</button>`).join('')}
    ${V.my&&!A.opts.includes(V.my)?`<p class="tip"><b>Your pick:</b> ${V.my.name.toLowerCase()}.</p>`:''}<button class="go" id="submit" ${V.my?'':'disabled'}>${V.my?`Submit${V.my.l?' '+V.my.l:''}`:'Submit'}</button></div>
-   ${G?`<div class="sec best"><h3>Best move: ${A.best.l}. ${IDEAS[V.side][tag][0]}</h3><p>${IDEAS[V.side][tag][1]}</p></div>`:`<p class="tip"><b>Ask yourself:</b> ${IDEAS[V.side][tag][2]}</p>`}${G?planBox(tag):''}${tools()}`)}
+   ${tools()}`)}
 
 /* ---- camera: zoomed on the action, or the whole field ---- */
 let U=10,T=10,cam=null,goalCam=null;const X=x=>(x-cam.x)*U,Y=y=>(cam.y-y)*U,dpr=()=>Math.min(2,devicePixelRatio||1);
@@ -151,7 +160,7 @@ function focus(S,A,P,res,bd){
   set(S.c,1);const hot=V.hot&&A.opts.find(o=>o.l===V.hot);
   if(V.side==='def'){const t=bd&&V.pick.top?V.pick.top:A.threat;set(t.to,1);set(A.pr,.85);
     for(const a of th)if(S.I[a].l!=='D'&&dist(P[a],GOAL)<33){set(a,.6);for(const u of us)if(dist(P[u],P[a])<5)set(u,.6)}if(hot&&hot.g==='no'&&(guide()||res))set(hot.top.to,1)}
-  else{set(A.press.id,1);const at=P[S.c];for(const o of A.opts){if(A.ball&&o.id!=='carry')set(o.id,1);const e=A.ball&&o.id!=='carry'?P[o.id]:o.pt;for(const a of th)if(segD(P[a],at,e)<4.5||dist(P[a],e)<5)set(a,.6)}if(hot)set(hot.who||hot.near,1);if(V.my&&V.my.id&&P[V.my.id])set(V.my.id,1)}
+  else{set(A.press.id,1);const at=P[S.c];for(const o of A.opts){if(A.ball&&o.id!=='carry')set(o.id,1);const e=A.ball&&o.id!=='carry'?P[o.id]:o.pt;for(const a of th)if(segD(P[a],at,e)<4.5||dist(P[a],e)<5)set(a,.6)}if(hot&&res)set(hot.who||hot.near,1);if(V.my&&V.my.id&&P[V.my.id])set(V.my.id,1)}
   return f}
 function draw(dt){
   if(!V.P||!me_()||document.body.dataset.m==='menu'||!cv.width)return;const q=target();if(!cam)cam=q;else{const k=Math.min(1,dt*4.5);for(const n of['x','y','w'])cam[n]+=(q[n]-cam[n])*k}U=cv.width/cam.w;T=clamp(U,6.6*dpr(),12*dpr());
@@ -190,7 +199,7 @@ function tap(p){if(V.mode!=='think')return;const A=V.A,P=V.S.P;for(const o of A.
   if(V.side==='def')return select(freeD(V.S,A,inb(p)));const m=closest(P,ours(P).filter(i=>i!=='me'),p);if(A.ball){if(m.d<3.2)return select(freeO(V.S,A,p,m.id));if(dist(p,P.me)<2.2)return}else if(m.d<1.6)return;select(freeO(V.S,A,p))}
 cv.addEventListener('pointerup',e=>{const r=cv.getBoundingClientRect();if(cam)tap([cam.x+(e.clientX-r.left)*dpr()/U,cam.y-(e.clientY-r.top)*dpr()/U])});
 function press(b){const d=b.dataset,i=b.id;if(d.slot){const n=+d.slot;live(n)?enterGame(n):setup(n,1)}else if(d.edit)edit(+d.edit);else if(d.field){V.d.name=$('nm')?.value??V.d.name;V.d.field=+d.field;panel()}else if(d.role){V.d.name=$('nm')?.value??V.d.name;V.d.role=d.role;panel()}else if(d.side)side(d.side);else if(d.our){me_().our[cfg()]=d.our;save();home()}else if(d.idea)intro(V.side,{idea:d.idea});else if(d.style)intro(V.side,{style:d.style});else if(d.go)begin(V.side,{});else if(d.o){if(V.mode==='think')select(V.A.opts.find(o=>o.l===d.o));else if(rv())V.hot=d.o}
-  else({home,menu:()=>side(V.side),begin:()=>begin(V.side,V.sel),nextp:nextPos,nextm:onward,submit,back,guide:()=>{me_().guide=!guide();save();panel()},view:()=>{me_().view=me_().view==='full'?'zoom':'full';save();panel()},start,players:start,retry:()=>enterGame(slot),change:()=>setup(slot),manage:()=>edit(slot),who:()=>edit(slot),commit,rename:()=>{const p=live(V.i);p.name=($('nm').value.trim()||p.name).slice(0,16);save(V.i);V.msg='Name saved.';panel()},setupi:()=>setup(V.i),open:()=>enterGame(V.i),askr:()=>{V.ask='reset';V.msg='';panel()},askd:()=>{V.ask='delete';V.msg='';panel()},no:()=>{V.ask=null;panel()},yes:()=>V.ask==='reset'?resetPlayer(V.i):removePlayer(V.i),shape:()=>{V.shape=!V.shape;panel()}}[i]||(()=>{}))()}
+  else({home,menu:()=>side(V.side),begin:()=>begin(V.side,V.sel),nextp:nextPos,nextm:onward,nextl:nextLesson,again:()=>begin(V.side,V.sel),submit,back,view:()=>{me_().view=me_().view==='full'?'zoom':'full';save();panel()},start,players:start,retry:()=>enterGame(slot),change:()=>setup(slot),manage:()=>edit(slot),who:()=>edit(slot),commit,rename:()=>{const p=live(V.i);p.name=($('nm').value.trim()||p.name).slice(0,16);save(V.i);V.msg='Name saved.';panel()},setupi:()=>setup(V.i),open:()=>enterGame(V.i),askr:()=>{V.ask='reset';V.msg='';panel()},askd:()=>{V.ask='delete';V.msg='';panel()},no:()=>{V.ask=null;panel()},yes:()=>V.ask==='reset'?resetPlayer(V.i):removePlayer(V.i),shape:()=>{V.shape=!V.shape;panel()}}[i]||(()=>{}))()}
 const heat=e=>{const b=e.target.closest&&e.target.closest('[data-o]');if(b||V.mode==='think')V.hot=b?b.dataset.o:null};for(const t of['pointerover','focusin'])$('card').addEventListener(t,e=>{if(e.pointerType!=='touch')heat(e)});$('card').addEventListener('pointerleave',e=>{if(V.mode==='think'||e.pointerType!=='touch')V.hot=null});
 for(const id of['card','over','screen','pitchbar','who'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b)});
 addEventListener('keydown',e=>{if(e.target.id==='nm'){if(e.key==='Enter')(V.mode==='setup'?commit:()=>$('rename').click())();return}if(V.mode==='think'){if(e.key==='Enter'&&V.my&&!(e.target.closest&&e.target.closest('button'))){submit();return}const o=V.A.opts.find(o=>o.l===e.key.toUpperCase());if(o)select(o)}});
@@ -210,4 +219,4 @@ function menus(m){const w=$('screen');w.hidden=!['start','setup','edit','load'].
     <div class="row"><button class="go" id="open">Play</button><button id="start">All players</button></div>`}
   return true}
 new ResizeObserver(()=>{size()}).observe(cv);start();connect();requestAnimationFrame(frame);
-window.game={get V(){return V},get saves(){return saves},get cam(){return cam},get U(){return U},dpr,choose,select,submit,onward,nextPos,begin,side,home,tick,tap,back,enterGame,ROLES,get STYLES(){return STYLES},get IDEAS(){return IDEAS}};
+window.game={get V(){return V},get saves(){return saves},get cam(){return cam},get U(){return U},dpr,choose,select,submit,onward,nextPos,nextLesson,begin,side,home,tick,tap,back,enterGame,ROLES,get STYLES(){return STYLES},get IDEAS(){return IDEAS}};

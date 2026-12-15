@@ -12,3 +12,4 @@ button.go{background:var(--sun);color:#0a2a3d;font-size:18px}button[aria-pressed
 #over h2+.row{margin-top:8px}
 /* phones: the result sits under the field so it never hides the moves */
 @media(max-width:659px){main #over{position:static;border-radius:0;padding:10px 12px}main #over h2{font-size:24px}main #over p{font-size:15px;margin:2px 0 8px}main #over button{min-height:46px}}
+.qn{font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;opacity:.75}

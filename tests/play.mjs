@@ -39,8 +39,9 @@ const ticks = () => pg.evaluate(() => { let n = 0; while (game.V.mode === 'play'
 let seen = { review: 0, result: 0 };
 for (let k = 0; k < 40 && !(seen.review && seen.result); k++) {
   // find a position with a move that works but is not the best, so both review paths get exercised
-  const l = await pg.evaluate(k => { game.begin(k % 2 ? 'off' : 'def', {}); const o = game.V.A.opts.find(o => o.g === 'good' || o.g === 'safe') || game.V.A.best; return o.l; }, k);
-  assert.equal(await pg.locator('#card .opt em').count(), 0, 'no grades before submitting');
+  const l = await pg.evaluate(k => { game.saves.slots[0].guide = true; /* an older save that had answers on */ game.begin(k % 2 ? 'off' : 'def', {}); const o = game.V.A.opts.find(o => o.g === 'good' || o.g === 'safe') || game.V.A.best; return o.l; }, k);
+  assert.equal(await pg.locator('#card .opt em, #card .opt small, #card .sec.best, #guide').count(), 0, 'no grades, reasons or tips before submitting');
+  assert.doesNotMatch(await pg.locator('#card').innerText(), /Best|Ask yourself|Game plan/, 'nothing gives the answer away');
   assert.ok(await pg.locator('#submit').isDisabled(), 'submit waits for a pick');
   await pg.click(`#card [data-o="${l}"]`);
   assert.equal(await pg.evaluate(() => game.V.mode), 'think', 'a tap only selects');
@@ -56,6 +57,27 @@ for (let k = 0; k < 40 && !(seen.review && seen.result); k++) {
   if (m === 'review') { await pg.click('#nextm'); assert.equal(await pg.evaluate(() => game.V.mode), 'think', 'next move goes on'); }
 }
 assert.ok(seen.review && seen.result, 'quiz reached both reviews'); console.log(`quiz: select, submit, review all moves: ok ${JSON.stringify(seen)}`);
+
+// lessons: a set of different questions, a summary, then Next lesson goes on to the next section
+{
+  const r = await pg.evaluate(() => {
+    game.side('def'); const sec = [...document.querySelectorAll('[data-idea]')][0].dataset.idea; game.begin('def', { idea: sec });
+    const n = game.V.les.n, keys = new Set();
+    for (let q = 0; q < 30 && game.V.mode !== 'done'; q++) {
+      keys.add(JSON.stringify(game.V.S.P));
+      let d = 0; while (!['result', 'done'].includes(game.V.mode) && d++ < 6) { game.choose(game.V.A.best); let k = 0; while (game.V.mode === 'play' && k++ < 999) game.tick(.05); }
+      game.nextPos();
+    }
+    return { n, played: keys.size, mode: game.V.mode, sec };
+  });
+  assert.ok(r.n >= 5 && r.n <= 10, `lesson has 5 to 10 questions: ${r.n}`);
+  assert.equal(r.mode, 'done', 'lesson ends with a summary'); assert.equal(r.played, r.n, 'every question in a lesson is different');
+  assert.match(await pg.locator('#over').innerText(), /Lesson done/);
+  await pg.click('#over #nextl');
+  const next = await pg.evaluate(() => [game.V.mode, game.V.sel && (game.V.sel.idea || game.V.sel.style)]);
+  assert.ok(next[0] === 'intro' && next[1] && next[1] !== r.sec, `next lesson is a new section: ${next}`);
+  console.log(`lessons: ${r.n} different questions, summary, next lesson: ok`);
+}
 
 // every combination
 for (const f of [9, 11]) for (const r of ['cb', 'dm']) {
