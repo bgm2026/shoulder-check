@@ -32,6 +32,31 @@ await pg.click('#start'); await pg.click('[data-edit="1"]'); await pg.click('#as
 assert.match(await pg.locator('.slot').nth(1).innerText(), /New player/, 'delete frees the save');
 console.log('saves, reset, delete: ok');
 
+// quiz: a tap selects without playing, grades stay hidden, Submit plays, then every move is reviewed
+pg = await open(); await create(pg, 0, 'Quiz', 9, 'cb');
+assert.equal(await pg.evaluate(() => game.saves.slots[0].guide), false, 'new players start with answers hidden');
+const ticks = () => pg.evaluate(() => { let n = 0; while (game.V.mode === 'play' && n++ < 999) game.tick(.05); return game.V.mode; });
+let seen = { review: 0, result: 0 };
+for (let k = 0; k < 40 && !(seen.review && seen.result); k++) {
+  // find a position with a move that works but is not the best, so both review paths get exercised
+  const l = await pg.evaluate(k => { game.begin(k % 2 ? 'off' : 'def', {}); const o = game.V.A.opts.find(o => o.g === 'good' || o.g === 'safe') || game.V.A.best; return o.l; }, k);
+  assert.equal(await pg.locator('#card .opt em').count(), 0, 'no grades before submitting');
+  assert.ok(await pg.locator('#submit').isDisabled(), 'submit waits for a pick');
+  await pg.click(`#card [data-o="${l}"]`);
+  assert.equal(await pg.evaluate(() => game.V.mode), 'think', 'a tap only selects');
+  assert.equal(await pg.getAttribute(`#card [data-o="${l}"]`, 'aria-pressed'), 'true', 'the pick is marked');
+  await pg.click('#submit'); const m = await ticks();
+  assert.ok(['review', 'result', 'think'].includes(m), m);
+  if (m === 'think') continue; // the best move, which goes straight on
+  seen[m]++;
+  const n = await pg.evaluate(() => game.V.before.A.opts.length);
+  assert.equal(await pg.locator('#card .opt[data-o] em').count(), n, 'every move is graded after submitting');
+  assert.equal(await pg.locator('#card .opt.mine').count(), 1, 'your pick is marked');
+  await pg.click(`#card [data-o="${l}"]`); assert.equal(await pg.evaluate(() => game.V.hot), l, 'a move can be seen on the field');
+  if (m === 'review') { await pg.click('#nextm'); assert.equal(await pg.evaluate(() => game.V.mode), 'think', 'next move goes on'); }
+}
+assert.ok(seen.review && seen.result, 'quiz reached both reviews'); console.log(`quiz: select, submit, review all moves: ok ${JSON.stringify(seen)}`);
+
 // every combination
 for (const f of [9, 11]) for (const r of ['cb', 'dm']) {
   pg = await open(); await create(pg, 0, 'Test', f, r);

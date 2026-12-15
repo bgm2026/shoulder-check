@@ -7,3 +7,8 @@ button{font:700 16px/1.2 Barlow,system-ui,sans-serif;color:var(--ink);background
 button:hover{border-color:var(--line)}button:focus-visible,summary:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.go{background:var(--sun);color:#0a2a3d;font-size:18px}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.opt[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:#1268a3;box-shadow:0 0 0 2px #1268a3}.opt[aria-pressed=true] b{background:#1268a3;color:#fff;border-color:#1268a3}.opt.mine{border-color:#1268a3}.opt.mine b:empty{background:#1268a3;border-color:#1268a3}.opt i{font-style:normal;font-size:13px;font-weight:700;background:#1268a3;color:#fff;border-radius:6px;padding:1px 7px;margin-left:6px;white-space:nowrap}button:disabled{opacity:.5;cursor:default}button:disabled:hover{border-color:transparent}
+#over h2+.row{margin-top:8px}
+/* phones: the result sits under the field so it never hides the moves */
+@media(max-width:659px){main #over{position:static;border-radius:0;padding:10px 12px}main #over h2{font-size:24px}main #over p{font-size:15px;margin:2px 0 8px}main #over button{min-height:46px}}
